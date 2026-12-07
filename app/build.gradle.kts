@@ -1,4 +1,5 @@
 import java.io.FileInputStream
+import java.util.zip.ZipFile
 import java.util.Properties
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -134,7 +135,7 @@ tasks.named("assembleDebug") {
         // APK lives at build/outputs/... (NOT app/build/...).
         val apk = project.file("build/outputs/apk/debug/app-debug.apk")
         check(apk.exists()) { "Debug APK not found at $apk" }
-        val zip = java.util.zip.ZipFile(apk)
+        val zip = ZipFile(apk)
         val names = zip.entries().asSequence().map { it.name }.toList()
         zip.close()
         val arm = names.filter { it.startsWith("lib/armeabi-v7a/") }.map { it.substringAfterLast("/") }.toSet()
