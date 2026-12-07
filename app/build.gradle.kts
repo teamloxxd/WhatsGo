@@ -126,6 +126,23 @@ tasks.configureEach {
     if (name == "preReleaseBuild") dependsOn(checkReleaseSigning)
 }
 
+// arm32 diagnostic: after the debug APK is built, fail loudly if any native
+// library is missing its 32-bit (armeabi-v7a) copy — that crashes on launch.
+tasks.named("assembleDebug") {
+    doLast {
+        val apk = project.file("app/build/outputs/apk/debug/app-debug.apk")
+        val zip = java.util.zip.ZipFile(apk)
+        val names = zip.entries().asSequence().map { it.name }.toList()
+        zip.close()
+        val arm = names.filter { it.startsWith("lib/armeabi-v7a/") }.map { it.substringAfterLast("/") }.toSet()
+        val arm64 = names.filter { it.startsWith("lib/arm64-v8a/") }.map { it.substringAfterLast("/") }.toSet()
+        logger.lifecycle("armeabi-v7a native libs: $arm")
+        logger.lifecycle("arm64-v8a native libs: $arm64")
+        check(arm.isNotEmpty()) { "No armeabi-v7a native libs in debug APK — 32-bit phones will crash on launch" }
+        check(arm == arm64) { "Native libs differ between armeabi-v7a ($arm) and arm64-v8a ($arm64)" }
+    }
+}
+
 dependencies {
     implementation(libs.androidx.compose.runtime.annotation)
     implementation(files("libs/engine.aar"))
