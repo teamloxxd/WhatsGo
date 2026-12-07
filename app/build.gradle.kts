@@ -129,8 +129,11 @@ tasks.configureEach {
 
 // arm32 diagnostic: after the debug APK is built, fail loudly if any native
 // library is missing its 32-bit (armeabi-v7a) copy — that crashes on launch.
-tasks.named("assembleDebug") {
-    doLast {
+// assembleDebug is created by the Android plugin during evaluation, so it
+// can only be looked up once evaluation has finished.
+afterEvaluate {
+    tasks.named("assembleDebug") {
+        doLast {
         // NOTE: project.file() resolves relative to the app module dir, so the
         // APK lives at build/outputs/... (NOT app/build/...).
         val apk = project.file("build/outputs/apk/debug/app-debug.apk")
@@ -144,6 +147,7 @@ tasks.named("assembleDebug") {
         logger.lifecycle("arm64-v8a native libs: $arm64")
         check(arm.isNotEmpty()) { "No armeabi-v7a native libs in debug APK — 32-bit phones will crash on launch" }
         check(arm == arm64) { "Native libs differ between armeabi-v7a ($arm) and arm64-v8a ($arm64)" }
+        }
     }
 }
 
