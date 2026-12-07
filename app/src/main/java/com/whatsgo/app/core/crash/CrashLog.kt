@@ -1,7 +1,10 @@
 package com.whatsgo.app.core.crash
 
+import android.content.ContentValues
 import android.content.Context
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.util.Log
 import com.whatsgo.app.BuildConfig
 import java.io.File
@@ -26,7 +29,29 @@ object CrashLog {
     fun record(context: Context, what: String, error: Throwable) {
         runCatching {
             val header = "${Date()} $what, version ${BuildConfig.VERSION_NAME}, Android ${Build.VERSION.SDK_INT}"
-            append(file(context), "$header\n${redact(error.stackTraceToString())}\n")
+            val entry = "$header\n${redact(error.stackTraceToString())}\n"
+            append(file(context), entry)
+            // arm32 diagnostic: also drop a copy in Downloads, so the log can be
+            // shared by hand when the app dies before any screen appears.
+            copyToDownloads(context, entry)
+        }
+    }
+
+    private fun copyToDownloads(context: Context, entry: String) {
+        runCatching {
+            val name = "whatsgo-crash-log.txt"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+                val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+                context.contentResolver.openOutputStream(uri, "w")?.use { it.write(entry.toByteArray()) }
+            } else {
+                val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                File(downloads, name).writeText(entry)
+            }
         }
     }
 
