@@ -130,7 +130,10 @@ tasks.configureEach {
 // library is missing its 32-bit (armeabi-v7a) copy — that crashes on launch.
 tasks.named("assembleDebug") {
     doLast {
-        val apk = project.file("app/build/outputs/apk/debug/app-debug.apk")
+        // NOTE: project.file() resolves relative to the app module dir, so the
+        // APK lives at build/outputs/... (NOT app/build/...).
+        val apk = project.file("build/outputs/apk/debug/app-debug.apk")
+        check(apk.exists()) { "Debug APK not found at $apk" }
         val zip = java.util.zip.ZipFile(apk)
         val names = zip.entries().asSequence().map { it.name }.toList()
         zip.close()
