@@ -12,6 +12,8 @@ class WhatsGoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // arm32 diagnostic: capture Go runtime fatal errors in Downloads.
+        CrashLog.redirectStderrToDownloads(this)
         // arm32 diagnostic: markers in Downloads show how far startup got.
         CrashLog.writeMarker(this, "whatsgo-marker-1-start.txt",
             "onCreate started, Android ${Build.VERSION.SDK_INT}, ${Date()}")
