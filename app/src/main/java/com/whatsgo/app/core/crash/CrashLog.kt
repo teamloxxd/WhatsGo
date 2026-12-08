@@ -46,6 +46,7 @@ object CrashLog {
         Downloads, so Go runtime fatal errors are captured instead of vanishing
         when the engine dies. Call before the engine is opened. */
     fun redirectStderrToDownloads(context: Context) {
+        val status = StringBuilder()
         runCatching {
             val name = "whatsgo-stderr.txt"
             val pfd = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -54,7 +55,7 @@ object CrashLog {
                     put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
                     put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                 }
-                val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching
+                val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: run { status.append("insert null; "); return@runCatching }
                 context.contentResolver.openFileDescriptor(uri, "w")
             } else {
                 @Suppress("DEPRECATION")
@@ -64,13 +65,21 @@ object CrashLog {
                     File(downloads, name),
                     ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
                 )
-            } ?: return@runCatching
+            } ?: run { status.append("openFileDescriptor null; "); return@runCatching }
+            // write the starter line straight to the fd: proves the file is writable
+            // without depending on System.err reaching fd 2.
+            val line = "stderr capture started, Android ${Build.VERSION.SDK_INT}, ${Date()}\n".toByteArray()
+            Os.write(pfd.fileDescriptor, line, 0, line.size)
+            status.append("fd write ok; ")
             stderrPfd = pfd
             Os.dup2(pfd.fileDescriptor, 2)
-            // proves the redirect works: if the file later holds only this line,
+            // proves the fd-2 redirect works: if the file later holds only these lines,
             // Go wrote nothing and the crash is a pure native fault.
-            System.err.println("stderr capture started, Android ${Build.VERSION.SDK_INT}, ${Date()}")
-        }
+            System.err.println("stderr fd2 redirect ok")
+            status.append("dup2 ok")
+        }.onFailure { status.append("FAILED: ${it.message}") }
+        // marker 7 reports whether the redirect itself worked.
+        writeMarker(context, "whatsgo-marker-7-stderr.txt", "stderr redirect: $status")
     }
 
     /** arm32 diagnostic: drop a small marker file in Downloads, so we can see
