@@ -4,7 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import android.system.Os
 import android.util.Log
 import com.whatsgo.app.BuildConfig
 import java.io.File
@@ -34,6 +36,40 @@ object CrashLog {
             // arm32 diagnostic: also drop a copy in Downloads, so the log can be
             // shared by hand when the app dies before any screen appears.
             copyToDownloads(context, entry)
+        }
+    }
+
+    // kept referenced so the stderr descriptor is never closed while the app runs
+    @Volatile private var stderrPfd: ParcelFileDescriptor? = null
+
+    /** arm32 diagnostic: point the process's native stderr (fd 2) at a file in
+        Downloads, so Go runtime fatal errors are captured instead of vanishing
+        when the engine dies. Call before the engine is opened. */
+    fun redirectStderrToDownloads(context: Context) {
+        runCatching {
+            val name = "whatsgo-stderr.txt"
+            val pfd = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+                val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching
+                context.contentResolver.openFileDescriptor(uri, "w")
+            } else {
+                @Suppress("DEPRECATION")
+                val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                downloads.mkdirs()
+                ParcelFileDescriptor.open(
+                    File(downloads, name),
+                    ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
+                )
+            } ?: return@runCatching
+            stderrPfd = pfd
+            Os.dup2(pfd.fd, 2)
+            // proves the redirect works: if the file later holds only this line,
+            // Go wrote nothing and the crash is a pure native fault.
+            System.err.println("stderr capture started, Android ${Build.VERSION.SDK_INT}, ${Date()}")
         }
     }
 
