@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime/debug"
+	rdebug "runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -135,7 +135,7 @@ func NewClient(dbPath, mediaDir string, cb EventSink, debug bool) (c *Client, er
 	defer func() {
 		if r := recover(); r != nil {
 			c = nil
-			err = fmt.Errorf("engine panic: %v\n%s", r, debug.Stack())
+			err = fmt.Errorf("engine panic: %v\n%s", r, rdebug.Stack())
 		}
 	}()
 	level := "WARN"
