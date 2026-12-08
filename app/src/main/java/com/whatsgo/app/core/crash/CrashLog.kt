@@ -10,7 +10,6 @@ import android.system.Os
 import android.util.Log
 import com.whatsgo.app.BuildConfig
 import java.io.File
-import java.io.FileDescriptor
 import java.util.Date
 
 private const val LIMIT_CHARS = 64 * 1024
@@ -67,7 +66,7 @@ object CrashLog {
                 )
             } ?: return@runCatching
             stderrPfd = pfd
-            Os.dup2(pfd.fileDescriptor, FileDescriptor.err)
+            Os.dup2(pfd.fileDescriptor, 2)
             // proves the redirect works: if the file later holds only this line,
             // Go wrote nothing and the crash is a pure native fault.
             System.err.println("stderr capture started, Android ${Build.VERSION.SDK_INT}, ${Date()}")
