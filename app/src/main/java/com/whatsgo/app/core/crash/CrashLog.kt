@@ -37,9 +37,18 @@ object CrashLog {
         }
     }
 
+    /** arm32 diagnostic: drop a small marker file in Downloads, so we can see
+        how far startup got before a crash. */
+    fun writeMarker(context: Context, fileName: String, text: String) {
+        copyToDownloads(context, fileName, text)
+    }
+
     private fun copyToDownloads(context: Context, entry: String) {
+        copyToDownloads(context, "whatsgo-crash-log.txt", entry)
+    }
+
+    private fun copyToDownloads(context: Context, name: String, entry: String) {
         runCatching {
-            val name = "whatsgo-crash-log.txt"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, name)
