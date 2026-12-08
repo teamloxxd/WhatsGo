@@ -107,10 +107,18 @@ class MainActivity : ComponentActivity() {
         // already open, as after a rotation: show at once so saved state is restored
         if (open != null) return showApp(themeViewModel, open)
         lifecycleScope.launch {
+            CrashLog.writeMarker(applicationContext, "whatsgo-marker-4-engine-start.txt",
+                "opening Go engine, ${java.util.Date()}")
             val result = withContext(Dispatchers.IO) { runCatching { getSession(applicationContext) } }
             result.fold(
-                onSuccess = { showApp(themeViewModel, it) },
+                onSuccess = {
+                    CrashLog.writeMarker(applicationContext, "whatsgo-marker-5-engine-ok.txt",
+                        "engine opened, ${java.util.Date()}")
+                    showApp(themeViewModel, it)
+                },
                 onFailure = { error ->
+                    CrashLog.writeMarker(applicationContext, "whatsgo-marker-6-engine-failed.txt",
+                        "engine failed: ${error.message}, ${java.util.Date()}")
                     CrashLog.logUncaught(applicationContext, "startup", error)
                     setContent {
                         ChatAppTheme(themeViewModel = themeViewModel) {
@@ -131,6 +139,9 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         splash.setKeepOnScreenCondition { !themeReady }
         super.onCreate(savedInstanceState)
+        // arm32 diagnostic: markers in Downloads show how far startup got.
+        CrashLog.writeMarker(this, "whatsgo-marker-3-activity.txt",
+            "MainActivity onCreate, Android ${android.os.Build.VERSION.SDK_INT}, ${java.util.Date()}")
         val themeViewModel = ViewModelProvider(this, com.whatsgo.app.di.AppViewModelFactory)[ThemeViewModel::class.java]
         lifecycleScope.launch {
             themeViewModel.ready.first { it }
